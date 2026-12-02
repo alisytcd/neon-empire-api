@@ -13,7 +13,7 @@ import java.util.UUID
 
 @Service
 class JWTService (private val jwtEncoder : JwtEncoder,
-          @Value("\${JWT_ISSUER") private val jwtIssuer : String) {
+          @Value("\${JWT_ISSUER}") private val jwtIssuer : String) {
 
     fun generateToken(userId : UUID, userRole: User.Role) : String {
 
