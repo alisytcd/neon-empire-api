@@ -82,13 +82,11 @@ class AuthServiceUT {
 
         val jwtToken = "MyJwtTokenValue"
 
-        val issuedAt = Instant.now()
-
         `when`(userRepository.findByEmail(userEmail)).thenReturn(user)
 
         `when`(passwordEncoder.matches(password,encodedPassword)).thenReturn(true)
 
-        `when`(jwtService.generateToken(userGuid, user.role,issuedAt)).thenReturn(jwtToken)
+        `when`(jwtService.generateToken(eq(userGuid), eq(user.role),any())).thenReturn(jwtToken)
 
         val authResult = authService.authenticateUser(userEmail, password)
 
