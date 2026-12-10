@@ -22,6 +22,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
+import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 import kotlin.test.assertEquals
@@ -439,6 +440,29 @@ class ShowIntegrationIT {
         assertTrue(showRepository.existsById(savedShowId))
     }
 
-    //TODO: ADD TESTS FOR EXPIRED JWT
+    @Test
+    fun `an admin user with expired JWT token receives a 401 when making admin requests` (){
+        val userGuid = UUID.randomUUID()
+        val userRole = User.Role.ADMIN
+        val timeInstant = Instant.now().minusSeconds(17*60)
+        val jwtToken = jwtService.generateToken(userGuid,userRole,timeInstant)
+
+        val show = showRepository.save(
+            Show(
+                venue = "The Academy",
+                city = "Dublin",
+                date = LocalDate.of(2030, 1, 1)
+            ))
+
+        val savedShowId = show.id!!
+
+        mockMvc.perform(delete("/content/shows/${savedShowId}")
+            .header("Authorization", "Bearer $jwtToken"))
+            .andExpect( status().isUnauthorized)
+
+        assertEquals(1,showRepository.count())
+        assertTrue(showRepository.existsById(savedShowId))
+    }
+
 
 }

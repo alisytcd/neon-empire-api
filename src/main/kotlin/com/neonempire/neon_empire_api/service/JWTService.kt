@@ -13,9 +13,9 @@ import java.util.UUID
 
 @Service
 class JWTService (private val jwtEncoder : JwtEncoder,
-          @Value("\${JWT_ISSUER") private val jwtIssuer : String) {
+          @Value("\${JWT_ISSUER}") private val jwtIssuer : String) {
 
-    fun generateToken(userId : UUID, userRole: User.Role) : String {
+    fun generateToken(userId : UUID, userRole: User.Role, issuedAt: Instant = Instant.now()) : String {
 
         //creating a claims builder to store jwt claims such as user Id, issuer etc.
         //needed for encoder parameters
@@ -27,11 +27,9 @@ class JWTService (private val jwtEncoder : JwtEncoder,
 
         claimsBuilder.issuer(jwtIssuer)
 
-        val now = Instant.now()
+        claimsBuilder.issuedAt(issuedAt)
 
-        claimsBuilder.issuedAt(now)
-
-        claimsBuilder.expiresAt(now.plusSeconds(15 * 60))
+        claimsBuilder.expiresAt(issuedAt.plusSeconds(15 * 60))
 
         val claimsSet = claimsBuilder.build()
 

@@ -7,8 +7,11 @@ import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.`when`
+import org.mockito.kotlin.any
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.verifyNoInteractions
 import org.springframework.security.crypto.password.PasswordEncoder
+import java.time.Instant
 import java.util.UUID
 
 class AuthServiceUT {
@@ -83,7 +86,7 @@ class AuthServiceUT {
 
         `when`(passwordEncoder.matches(password,encodedPassword)).thenReturn(true)
 
-        `when`(jwtService.generateToken(userGuid, user.role)).thenReturn(jwtToken)
+        `when`(jwtService.generateToken(eq(userGuid), eq(user.role),any())).thenReturn(jwtToken)
 
         val authResult = authService.authenticateUser(userEmail, password)
 
@@ -91,7 +94,7 @@ class AuthServiceUT {
 
         verify(passwordEncoder).matches(password,encodedPassword)
 
-        verify(jwtService).generateToken(userGuid,User.Role.ADMIN)
+        verify(jwtService).generateToken(eq(userGuid),eq(User.Role.ADMIN),any())
 
         assertEquals(jwtToken,authResult)
 

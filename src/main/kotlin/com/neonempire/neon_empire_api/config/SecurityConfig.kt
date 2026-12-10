@@ -24,7 +24,7 @@ import javax.crypto.spec.SecretKeySpec
 
 @Configuration
 class SecurityConfig(@Value("\${JWT_SECRET}") private val jwtSecret: String,
-                     @Value("\${JWT_ISSUER") private val jwtIssuer : String) {
+                     @Value("\${JWT_ISSUER}") private val jwtIssuer : String) {
 
     private val decodedBytes = Base64.getDecoder().decode(jwtSecret)
 
