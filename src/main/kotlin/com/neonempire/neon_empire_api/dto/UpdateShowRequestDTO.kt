@@ -14,7 +14,7 @@ data class UpdateShowRequestDTO (
     val city: String,
 
     @field:NotNull(message = "The 'date' is required.")
-    @field:FutureOrPresent(message = "The 'date' provided in the input must be a present of future date.")
+    @field:FutureOrPresent(message = "The 'date' provided in the input must be a present or future date.")
     val date: LocalDate?
 
 )
