@@ -157,7 +157,7 @@ class ShowServiceUT {
 
         }
 
-        assertEquals("Show with $showId doesn't exist in the database." , exception.message)
+        assertEquals("Show with id $showId doesn't exist in the database." , exception.message)
 
         verify(showRepository, never()).save(any<Show>())
 
@@ -194,7 +194,7 @@ class ShowServiceUT {
 
         }
 
-        assertEquals("Show with $showId doesn't exist in the database." , exception.message)
+        assertEquals("Show with id $showId doesn't exist in the database." , exception.message)
 
         verify(showRepository, never()).deleteById(showId)
 

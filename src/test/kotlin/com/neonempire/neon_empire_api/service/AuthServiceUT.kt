@@ -11,7 +11,6 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.verifyNoInteractions
 import org.springframework.security.crypto.password.PasswordEncoder
-import java.time.Instant
 import java.util.UUID
 
 class AuthServiceUT {

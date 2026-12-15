@@ -30,7 +30,7 @@ class ShowService (
     fun updateShow(showId : Long, updateShowRequest : UpdateShowRequestDTO) : Show {
 
         val show = showRepository.findById(showId)
-            .orElseThrow{ShowNotFoundException("Show with $showId doesn't exist in the database.")}
+            .orElseThrow{ShowNotFoundException("Show with id $showId doesn't exist in the database.")}
 
         show.venue = updateShowRequest.venue
         show.city = updateShowRequest.city
@@ -43,7 +43,7 @@ class ShowService (
     fun deleteShow(showId : Long) {
 
         showRepository.findById(showId)
-            .orElseThrow{ShowNotFoundException("Show with $showId doesn't exist in the database.")}
+            .orElseThrow{ShowNotFoundException("Show with id $showId doesn't exist in the database.")}
 
         showRepository.deleteById(showId)
 
