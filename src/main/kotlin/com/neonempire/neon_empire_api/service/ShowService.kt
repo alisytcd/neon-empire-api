@@ -19,15 +19,20 @@ class ShowService (
 
     fun saveShow(showRequest : CreateShowRequestDTO) : Show {
 
+        val ticketLink = if (showRequest.ticketLink.isNullOrBlank()) null else showRequest.ticketLink
+
         val show = Show(
             venue = showRequest.venue,
             city = showRequest.city,
-            date = showRequest.date!!
+            date = showRequest.date!!,
+            ticketLink = ticketLink
         )
         return showRepository.save(show)
     }
 
     fun updateShow(showId : Long, updateShowRequest : UpdateShowRequestDTO) : Show {
+
+        val ticketLink = if (updateShowRequest.ticketLink.isNullOrBlank()) null else updateShowRequest.ticketLink
 
         val show = showRepository.findById(showId)
             .orElseThrow{ShowNotFoundException("Show with id $showId doesn't exist in the database.")}
@@ -35,6 +40,7 @@ class ShowService (
         show.venue = updateShowRequest.venue
         show.city = updateShowRequest.city
         show.date = updateShowRequest.date!!
+        show.ticketLink = ticketLink
 
         showRepository.save(show)
 

@@ -7,6 +7,8 @@ import com.neonempire.neon_empire_api.model.Show
 import com.neonempire.neon_empire_api.repository.ShowRepository
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
 import org.mockito.Mockito.`when`
@@ -25,25 +27,28 @@ class ShowServiceUT {
     private val service = ShowService(showRepository)
 
     @Test
-    fun getAllShowsReturnsAllShowsInRepository(){
+    fun `getAllShows returns all shows in repository`(){
         val expectedShowsResult = listOf(
                 Show (
                         id = 1L,
                         venue = "The Academy",
                         city = "Dublin",
-                        date = LocalDate.of(2030, 1, 1)
+                        date = LocalDate.of(2030, 1, 1),
+                        ticketLink = "https://test.test.com"
                     ),
                 Show (
                         id = 2L,
                         venue = "Whelans",
                         city = "Dublin",
-                        date = LocalDate.of(2030, 2, 1)
+                        date = LocalDate.of(2030, 2, 1),
+                        ticketLink = null
                 ),
                 Show (
                         id = 3L,
                         venue = "Fred Zepplins",
                         city = "Cork",
-                        date = LocalDate.of(2030, 3, 1)
+                        date = LocalDate.of(2030, 3, 1),
+                        ticketLink = "https://example.test.com"
                 )
             )
 
@@ -57,7 +62,7 @@ class ShowServiceUT {
     }
 
     @Test
-    fun getAllShowsReturnsEmptyListWhenNoShowsExist() {
+    fun `getAllShows returns empty list when no shows exist`() {
 
         `when`(showRepository.findAll()).thenReturn(emptyList())
 
@@ -67,7 +72,7 @@ class ShowServiceUT {
     }
 
     @Test
-    fun saveShowSuccessfullySaves(){
+    fun `saveShow with no ticket link successfully saves`(){
 
         val expectedResult = Show (
             id = 1L,
@@ -92,6 +97,7 @@ class ShowServiceUT {
         assertEquals("The Academy", capturedShow.venue)
         assertEquals("Dublin", capturedShow.city)
         assertEquals(LocalDate.of(2030, 1, 1), capturedShow.date)
+        assertNull(capturedShow.ticketLink)
 
 
         assertEquals(expectedResult, actualResult)
@@ -99,23 +105,59 @@ class ShowServiceUT {
     }
 
     @Test
-    fun updateShowSuccessfullyUpdatesExistingShow(){
+    fun `saveShow with a ticket link successfully saves`(){
 
         val expectedResult = Show (
             id = 1L,
             venue = "The Academy",
             city = "Dublin",
-            date = LocalDate.of(2030, 1, 3)
+            date = LocalDate.of(2030, 1, 1),
+            ticketLink = "https://test.test.com"
+        )
+
+        `when`(showRepository.save(any<Show>())).thenReturn(expectedResult)
+
+        val showRequest = CreateShowRequestDTO("The Academy","Dublin",LocalDate.of(2030, 1, 1),"https://test.test.com")
+
+        val actualResult = service.saveShow(showRequest)
+
+        val showCaptor = argumentCaptor<Show>()
+
+        verify(showRepository).save(showCaptor.capture())
+
+        val capturedShow = showCaptor.firstValue
+
+        assertNull(capturedShow.id)
+        assertEquals("The Academy", capturedShow.venue)
+        assertEquals("Dublin", capturedShow.city)
+        assertEquals(LocalDate.of(2030, 1, 1), capturedShow.date)
+        assertEquals("https://test.test.com",capturedShow.ticketLink)
+
+
+        assertEquals(expectedResult, actualResult)
+
+    }
+
+    @Test
+    fun `updateShow successfully updates existing show`(){
+
+        val expectedResult = Show (
+            id = 1L,
+            venue = "The Academy",
+            city = "Dublin",
+            date = LocalDate.of(2030, 1, 3),
+            ticketLink = "https://test.test.com"
         )
 
         val priorShow = Show (
             id = 1L,
             venue = "The Olympia",
             city = "Dublin",
-            date = LocalDate.of(2030, 1, 1)
+            date = LocalDate.of(2030, 1, 1),
+            ticketLink = null
         )
 
-        val updateShowRequestDTO = UpdateShowRequestDTO("The Academy", "Dublin", LocalDate.of(2030, 1, 3))
+        val updateShowRequestDTO = UpdateShowRequestDTO("The Academy", "Dublin", LocalDate.of(2030, 1, 3),"https://test.test.com")
 
         `when`(showRepository.findById(1L)).thenReturn(Optional.of(priorShow))
 
@@ -133,17 +175,67 @@ class ShowServiceUT {
         assertEquals("The Academy", capturedShow.venue)
         assertEquals("Dublin", capturedShow.city)
         assertEquals(LocalDate.of(2030, 1, 3), capturedShow.date)
+        assertEquals("https://test.test.com",capturedShow.ticketLink)
 
         assertEquals(expectedResult.id, actualResult.id)
         assertEquals(expectedResult.venue, actualResult.venue)
         assertEquals(expectedResult.city, actualResult.city)
         assertEquals(expectedResult.date, actualResult.date)
+        assertEquals(expectedResult.ticketLink, actualResult.ticketLink)
 
 
     }
 
     @Test
-    fun updateShowThrowsExceptionWhenShowIdNotFound(){
+    fun `updateShow clears ticket link when none is provided`(){
+
+        val expectedResult = Show (
+            id = 1L,
+            venue = "The Academy",
+            city = "Dublin",
+            date = LocalDate.of(2030, 1, 3),
+            ticketLink = null
+        )
+
+        val priorShow = Show (
+            id = 1L,
+            venue = "The Olympia",
+            city = "Dublin",
+            date = LocalDate.of(2030, 1, 1),
+            ticketLink = "https://test.test.com"
+        )
+
+        val updateShowRequestDTO = UpdateShowRequestDTO("The Academy", "Dublin", LocalDate.of(2030, 1, 3),null)
+
+        `when`(showRepository.findById(1L)).thenReturn(Optional.of(priorShow))
+
+        `when`(showRepository.save(any<Show>())).thenReturn(expectedResult)
+
+        val actualResult = service.updateShow(priorShow.id!!, updateShowRequestDTO)
+
+        val showCaptor = argumentCaptor<Show>()
+
+        verify(showRepository).save(showCaptor.capture())
+
+        val capturedShow = showCaptor.firstValue
+
+        assertEquals(1L, capturedShow.id)
+        assertEquals("The Academy", capturedShow.venue)
+        assertEquals("Dublin", capturedShow.city)
+        assertEquals(LocalDate.of(2030, 1, 3), capturedShow.date)
+        assertEquals(null,capturedShow.ticketLink)
+
+        assertEquals(expectedResult.id, actualResult.id)
+        assertEquals(expectedResult.venue, actualResult.venue)
+        assertEquals(expectedResult.city, actualResult.city)
+        assertEquals(expectedResult.date, actualResult.date)
+        assertEquals(expectedResult.ticketLink, actualResult.ticketLink)
+
+
+    }
+
+    @Test
+    fun `updateShow throws exception when show id not found`(){
 
         val showId = 999L
 
@@ -164,7 +256,7 @@ class ShowServiceUT {
     }
 
     @Test
-    fun deleteShowSuccessfullyDeletesExistingShow(){
+    fun `delete show successfully deletes existing show`(){
 
         val priorShow = Show (
             id = 1L,
@@ -182,7 +274,7 @@ class ShowServiceUT {
     }
 
     @Test
-    fun deleteShowThrowsExceptionWhenShowIdNotFound(){
+    fun `deleteShow throws exception when show id not found`(){
 
         val showId = 999L
 
@@ -198,5 +290,86 @@ class ShowServiceUT {
 
         verify(showRepository, never()).deleteById(showId)
 
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["", " "])
+    fun `saveShow with blank ticketLink field saves the show with null value for ticketLink`(ticketLink: String){
+
+        val expectedResult = Show (
+            id = 1L,
+            venue = "The Academy",
+            city = "Dublin",
+            date = LocalDate.of(2030, 1, 1),
+            ticketLink = null
+        )
+
+        `when`(showRepository.save(any<Show>())).thenReturn(expectedResult)
+
+        val showRequest = CreateShowRequestDTO("The Academy","Dublin",LocalDate.of(2030, 1, 1), ticketLink)
+
+        val actualResult = service.saveShow(showRequest)
+
+        val showCaptor = argumentCaptor<Show>()
+
+        verify(showRepository).save(showCaptor.capture())
+
+        val capturedShow = showCaptor.firstValue
+
+        assertNull(capturedShow.id)
+        assertEquals("The Academy", capturedShow.venue)
+        assertEquals("Dublin", capturedShow.city)
+        assertEquals(LocalDate.of(2030, 1, 1), capturedShow.date)
+        assertNull(capturedShow.ticketLink)
+
+
+        assertEquals(expectedResult, actualResult)
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["", " "])
+    fun `updateShow with blank ticketLink field saves the show with null value for ticketLink`(ticketLink: String){
+
+        val expectedResult = Show (
+            id = 1L,
+            venue = "The Academy",
+            city = "Dublin",
+            date = LocalDate.of(2030, 1, 3),
+            ticketLink = null
+        )
+
+        val priorShow = Show (
+            id = 1L,
+            venue = "The Olympia",
+            city = "Dublin",
+            date = LocalDate.of(2030, 1, 1),
+            ticketLink = "https://test.test.com"
+        )
+
+        val updateShowRequestDTO = UpdateShowRequestDTO("The Academy", "Dublin", LocalDate.of(2030, 1, 3),ticketLink)
+
+        `when`(showRepository.findById(1L)).thenReturn(Optional.of(priorShow))
+
+        `when`(showRepository.save(any<Show>())).thenReturn(expectedResult)
+
+        val actualResult = service.updateShow(priorShow.id!!, updateShowRequestDTO)
+
+        val showCaptor = argumentCaptor<Show>()
+
+        verify(showRepository).save(showCaptor.capture())
+
+        val capturedShow = showCaptor.firstValue
+
+        assertEquals(1L, capturedShow.id)
+        assertEquals("The Academy", capturedShow.venue)
+        assertEquals("Dublin", capturedShow.city)
+        assertEquals(LocalDate.of(2030, 1, 3), capturedShow.date)
+        assertEquals(null,capturedShow.ticketLink)
+
+        assertEquals(expectedResult.id, actualResult.id)
+        assertEquals(expectedResult.venue, actualResult.venue)
+        assertEquals(expectedResult.city, actualResult.city)
+        assertEquals(expectedResult.date, actualResult.date)
+        assertEquals(expectedResult.ticketLink,actualResult.ticketLink)
     }
 }

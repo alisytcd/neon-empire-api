@@ -22,5 +22,8 @@ class Show (
     var city: String,
 
     @Column(nullable = false)
-    var date: LocalDate
+    var date: LocalDate,
+
+    @Column(length = 500, nullable = true)
+    var ticketLink : String? = null
     )

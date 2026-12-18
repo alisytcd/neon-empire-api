@@ -9,6 +9,9 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertNotNull
+import org.junit.jupiter.api.assertNull
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
@@ -68,7 +71,8 @@ class ShowIntegrationIT {
                 Show(
                     venue = "The Academy",
                     city = "Dublin",
-                    date = LocalDate.of(2030, 1, 1)
+                    date = LocalDate.of(2030, 1, 1),
+                    ticketLink = "https://test.test.com"
                 ),
                 Show(
                     venue = "Fred Zeppelins",
@@ -83,14 +87,51 @@ class ShowIntegrationIT {
             .andExpect(jsonPath("$[0].venue").value("The Academy"))
             .andExpect(jsonPath("$[0].city").value("Dublin"))
             .andExpect(jsonPath("$[0].date").value("2030-01-01"))
+            .andExpect(jsonPath("$[0].ticketLink").value("https://test.test.com"))
             .andExpect(jsonPath("$[1].venue").value("Fred Zeppelins"))
             .andExpect(jsonPath("$[1].city").value("Cork"))
             .andExpect(jsonPath("$[1].date").value("2030-03-01"))
+            .andExpect(jsonPath("$[1].ticketLink").value(null))
+
 
     }
 
     @Test
     fun `user with admin role can POST show which returns a 200 status and successfully creates a show that persists in the DB`(){
+
+        //create a jwt token with admin permissions
+        val jwtToken = generateToken(User.Role.ADMIN)
+
+        val requestShowJson = """
+            {
+                "venue" : "The Academy",
+                "city" : "Dublin",
+                "date" : "2030-03-01",
+                "ticketLink" : "https://test.test.com"
+            }
+        """.trimIndent()
+
+        mockMvc.perform(post("/content/shows").header("Authorization", "Bearer $jwtToken")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(requestShowJson))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("venue").value("The Academy"))
+            .andExpect(jsonPath("city").value("Dublin"))
+            .andExpect(jsonPath("date").value("2030-03-01"))
+            .andExpect(jsonPath("ticketLink").value("https://test.test.com"))
+
+        val showsInDatabase = showRepository.findAll()
+
+        assertEquals(1,showsInDatabase.size)
+        assertNotNull(showsInDatabase[0].id)
+        assertEquals("The Academy",showsInDatabase[0].venue)
+        assertEquals("Dublin", showsInDatabase[0].city)
+        assertEquals(LocalDate.of(2030, 3, 1),showsInDatabase[0].date)
+        assertEquals("https://test.test.com",showsInDatabase[0].ticketLink)
+    }
+
+    @Test
+    fun `user with admin role can POST show with no ticket link which returns a 200 status and successfully creates a show that persists in the DB`(){
 
         //create a jwt token with admin permissions
         val jwtToken = generateToken(User.Role.ADMIN)
@@ -110,6 +151,7 @@ class ShowIntegrationIT {
             .andExpect(jsonPath("venue").value("The Academy"))
             .andExpect(jsonPath("city").value("Dublin"))
             .andExpect(jsonPath("date").value("2030-03-01"))
+            .andExpect(jsonPath("ticketLink").value(null))
 
         val showsInDatabase = showRepository.findAll()
 
@@ -118,6 +160,7 @@ class ShowIntegrationIT {
         assertEquals("The Academy",showsInDatabase[0].venue)
         assertEquals("Dublin", showsInDatabase[0].city)
         assertEquals(LocalDate.of(2030, 3, 1),showsInDatabase[0].date)
+        assertNull(showsInDatabase[0].ticketLink)
     }
 
 
@@ -165,6 +208,31 @@ class ShowIntegrationIT {
         assertEquals(0,showRepository.count())
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = ["abcd123", "http://test.test.com", "javascript:alert(1)"])
+    fun `POST show with invalid ticket parameter produces a 400 Bad Request and nothing persists in DB`(ticketLink: String){
+
+        val jwtToken = generateToken( User.Role.ADMIN)
+
+        val requestShowJson = """
+            {
+                "venue" : "Whelans",
+                "city" : "Dublin",
+                "date" : "2030-03-01",
+                "ticketLink" : "$ticketLink"
+            }
+        """.trimIndent()
+
+        mockMvc.perform(post("/content/shows").header("Authorization", "Bearer $jwtToken")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(requestShowJson))
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.fields.ticketLink").value("The 'ticketLink' must be a valid https URL."))
+
+
+        assertEquals(0,showRepository.count())
+    }
+
     @Test
     fun `a user with admin role calls PUT show successfully which returns a 200 and modifies the show and persists the change in the DB`(){
 
@@ -183,7 +251,8 @@ class ShowIntegrationIT {
             {
                 "venue" : "The Olympia",
                 "city" : "Dublin",
-                "date" : "2030-03-01"
+                "date" : "2030-03-01",
+                "ticketLink" : "https://test.test.com"
             }
         """.trimIndent()
 
@@ -193,11 +262,13 @@ class ShowIntegrationIT {
             .andExpect( status().isOk)
             .andExpect(jsonPath("venue").value("The Olympia"))
             .andExpect(jsonPath("date").value("2030-03-01"))
+            .andExpect(jsonPath("ticketLink").value("https://test.test.com"))
 
         val modifiedShow = showRepository.findAll()[0]
 
         assertEquals("The Olympia", modifiedShow.venue)
         assertEquals(LocalDate.of(2030, 3, 1),modifiedShow.date)
+        assertEquals("https://test.test.com", modifiedShow.ticketLink)
 
     }
 
@@ -271,6 +342,46 @@ class ShowIntegrationIT {
         assertEquals("Dublin",savedShow.city)
         assertEquals(LocalDate.of(2030, 1, 1),savedShow.date)
 
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["abcd123", "http://test.test.com", "javascript:alert(1)"])
+    fun `PUT show with invalid ticketLink parameters returns 400 and leaves existing show unchanged`(ticketLink : String){
+
+        val jwtToken = generateToken(User.Role.ADMIN)
+
+        val show = showRepository.save(
+            Show(
+                venue = "The Academy",
+                city = "Dublin",
+                date = LocalDate.of(2030, 1, 1)
+            ))
+
+        val savedShowId = show.id!!
+
+        val requestShowJson = """
+            {
+                "venue" : "Whelans",
+                "city" : "Dublin",
+                "date" : "2030-03-01",
+                "ticketLink" : "$ticketLink"
+            }
+        """.trimIndent()
+
+        mockMvc.perform(put("/content/shows/${savedShowId}").header("Authorization", "Bearer $jwtToken")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(requestShowJson))
+            .andExpect( status().isBadRequest)
+            .andExpect(jsonPath("$.fields.ticketLink").value("The 'ticketLink' must be a valid https URL."))
+
+
+        val savedShow = showRepository.findById(savedShowId).orElseThrow()
+
+        assertEquals(savedShowId,savedShow.id)
+        assertEquals("The Academy", savedShow.venue)
+        assertEquals("Dublin",savedShow.city)
+        assertEquals(LocalDate.of(2030, 1, 1),savedShow.date)
+        assertNull(savedShow.ticketLink)
     }
 
     @Test
