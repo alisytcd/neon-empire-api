@@ -22,7 +22,8 @@ class ShowService (
         val show = Show(
             venue = showRequest.venue,
             city = showRequest.city,
-            date = showRequest.date!!
+            date = showRequest.date!!,
+            ticketLink = showRequest.ticketLink
         )
         return showRepository.save(show)
     }
@@ -35,6 +36,7 @@ class ShowService (
         show.venue = updateShowRequest.venue
         show.city = updateShowRequest.city
         show.date = updateShowRequest.date!!
+        show.ticketLink = updateShowRequest.ticketLink
 
         showRepository.save(show)
 
