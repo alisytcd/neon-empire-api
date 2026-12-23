@@ -32,7 +32,7 @@ class ShowServiceUT {
     private val service = ShowService(showRepository, clock)
 
     @Test
-    fun `getAllShows returns the repository's shows from the clock's current date onwards`(){
+    fun `getShows returns the repository's shows from the clock's current date onwards`(){
         val day = LocalDate.of(2027,3,1)
         val expectedShowsResult = listOf(
                 Show (
@@ -68,9 +68,11 @@ class ShowServiceUT {
     }
 
     @Test
-    fun `getAllShows returns empty list when no shows exist`() {
+    fun `getShows returns empty list when no shows exist`() {
 
-        `when`(showRepository.findAll()).thenReturn(emptyList())
+        val day = LocalDate.now(clock)
+
+        `when`(showRepository.findByDateGreaterThanEqualOrderByDateAsc(day)).thenReturn(emptyList())
 
         val actualResult = service.getShows()
 
