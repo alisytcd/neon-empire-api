@@ -4,6 +4,7 @@ import com.neonempire.neon_empire_api.model.Show
 import com.neonempire.neon_empire_api.model.User
 import com.neonempire.neon_empire_api.repository.ShowRepository
 import com.neonempire.neon_empire_api.service.JWTService
+import org.hamcrest.collection.IsCollectionWithSize.hasSize
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -25,6 +26,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
+import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
@@ -45,6 +47,9 @@ class ShowIntegrationIT {
     @Autowired
     lateinit var jwtService : JWTService
 
+    @Autowired
+    lateinit var clock: Clock
+
     @BeforeEach
     fun cleanDatabase() {
         showRepository.deleteAll()
@@ -64,20 +69,28 @@ class ShowIntegrationIT {
     }
 
     @Test
-    fun `GET all shows returns 200 and all shows that exist in DB`(){
+    fun `GET all shows returns 200 and all shows from the clock's current date onwards`(){
+        val today = LocalDate.now(clock)
+        val lastWeek = today.minusWeeks(1)
+        val nextMonth = today.plusMonths(1)
 
         showRepository.saveAll(
             listOf(
                 Show(
+                    venue = "Fred Zeppelins",
+                    city = "Cork",
+                    date = nextMonth
+                ),
+                Show(
                     venue = "The Academy",
                     city = "Dublin",
-                    date = LocalDate.of(2030, 1, 1),
+                    date = today,
                     ticketLink = "https://test.test.com"
                 ),
                 Show(
-                    venue = "Fred Zeppelins",
+                    venue = "Cypress Avenue",
                     city = "Cork",
-                    date = LocalDate.of(2030, 3, 1)
+                    date = lastWeek
                 )
             )
         )
@@ -86,13 +99,13 @@ class ShowIntegrationIT {
             .andExpect(status().isOk)
             .andExpect(jsonPath("$[0].venue").value("The Academy"))
             .andExpect(jsonPath("$[0].city").value("Dublin"))
-            .andExpect(jsonPath("$[0].date").value("2030-01-01"))
+            .andExpect(jsonPath("$[0].date").value(today.toString()))
             .andExpect(jsonPath("$[0].ticketLink").value("https://test.test.com"))
             .andExpect(jsonPath("$[1].venue").value("Fred Zeppelins"))
             .andExpect(jsonPath("$[1].city").value("Cork"))
-            .andExpect(jsonPath("$[1].date").value("2030-03-01"))
+            .andExpect(jsonPath("$[1].date").value(nextMonth.toString()))
             .andExpect(jsonPath("$[1].ticketLink").value(null))
-
+            .andExpect(jsonPath("$",hasSize<Any>(2)))
 
     }
 

@@ -20,7 +20,7 @@ class ShowsController (private val showService : ShowService) {
 
     @GetMapping("/content/shows")
     fun getShows() : List<Show> {
-        return showService.getAllShows()
+        return showService.getShows()
     }
 
     @PostMapping("/content/shows")
