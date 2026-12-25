@@ -17,6 +17,9 @@ import java.time.LocalDate
 import kotlin.test.assertEquals
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.verify
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneId
 import java.util.Optional
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -24,10 +27,13 @@ import kotlin.test.assertTrue
 class ShowServiceUT {
 
     private val showRepository : ShowRepository = mock()
-    private val service = ShowService(showRepository)
+    private val fixedInstant = Instant.parse("2027-03-01T10:00:00Z")
+    private val clock = Clock.fixed(fixedInstant, ZoneId.of("Europe/Dublin"))
+    private val service = ShowService(showRepository, clock)
 
     @Test
-    fun `getAllShows returns all shows in repository`(){
+    fun `getShows returns the repository's shows from the clock's current date onwards`(){
+        val day = LocalDate.of(2027,3,1)
         val expectedShowsResult = listOf(
                 Show (
                         id = 1L,
@@ -52,9 +58,9 @@ class ShowServiceUT {
                 )
             )
 
-        `when`(showRepository.findAll()).thenReturn(expectedShowsResult)
+        `when`(showRepository.findByDateGreaterThanEqualOrderByDateAsc(day)).thenReturn(expectedShowsResult)
 
-        val actualResult = service.getAllShows()
+        val actualResult = service.getShows()
 
         assertEquals(expectedShowsResult, actualResult)
 
@@ -62,11 +68,13 @@ class ShowServiceUT {
     }
 
     @Test
-    fun `getAllShows returns empty list when no shows exist`() {
+    fun `getShows returns empty list when no shows exist`() {
 
-        `when`(showRepository.findAll()).thenReturn(emptyList())
+        val day = LocalDate.now(clock)
 
-        val actualResult = service.getAllShows()
+        `when`(showRepository.findByDateGreaterThanEqualOrderByDateAsc(day)).thenReturn(emptyList())
+
+        val actualResult = service.getShows()
 
         assertTrue(actualResult.isEmpty())
     }

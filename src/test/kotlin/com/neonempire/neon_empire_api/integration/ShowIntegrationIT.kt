@@ -4,6 +4,7 @@ import com.neonempire.neon_empire_api.model.Show
 import com.neonempire.neon_empire_api.model.User
 import com.neonempire.neon_empire_api.repository.ShowRepository
 import com.neonempire.neon_empire_api.service.JWTService
+import org.hamcrest.collection.IsCollectionWithSize.hasSize
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -25,6 +26,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
+import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
@@ -45,6 +47,9 @@ class ShowIntegrationIT {
     @Autowired
     lateinit var jwtService : JWTService
 
+    @Autowired
+    lateinit var clock: Clock
+
     @BeforeEach
     fun cleanDatabase() {
         showRepository.deleteAll()
@@ -57,27 +62,35 @@ class ShowIntegrationIT {
     }
 
     @Test
-    fun `GET all shows returns 200 and an empty list when no shows exist in DB`(){
+    fun `GET shows returns 200 and an empty list when no shows exist in DB`(){
         mockMvc.perform(get("/content/shows"))
             .andExpect(status().isOk)
             .andExpect(content().json("[]"))
     }
 
     @Test
-    fun `GET all shows returns 200 and all shows that exist in DB`(){
+    fun `GET shows returns 200 and all shows from the clock's current date onwards`(){
+        val today = LocalDate.now(clock)
+        val lastWeek = today.minusWeeks(1)
+        val nextMonth = today.plusMonths(1)
 
         showRepository.saveAll(
             listOf(
                 Show(
+                    venue = "Fred Zeppelins",
+                    city = "Cork",
+                    date = nextMonth
+                ),
+                Show(
                     venue = "The Academy",
                     city = "Dublin",
-                    date = LocalDate.of(2030, 1, 1),
+                    date = today,
                     ticketLink = "https://test.test.com"
                 ),
                 Show(
-                    venue = "Fred Zeppelins",
+                    venue = "Cypress Avenue",
                     city = "Cork",
-                    date = LocalDate.of(2030, 3, 1)
+                    date = lastWeek
                 )
             )
         )
@@ -86,13 +99,13 @@ class ShowIntegrationIT {
             .andExpect(status().isOk)
             .andExpect(jsonPath("$[0].venue").value("The Academy"))
             .andExpect(jsonPath("$[0].city").value("Dublin"))
-            .andExpect(jsonPath("$[0].date").value("2030-01-01"))
+            .andExpect(jsonPath("$[0].date").value(today.toString()))
             .andExpect(jsonPath("$[0].ticketLink").value("https://test.test.com"))
             .andExpect(jsonPath("$[1].venue").value("Fred Zeppelins"))
             .andExpect(jsonPath("$[1].city").value("Cork"))
-            .andExpect(jsonPath("$[1].date").value("2030-03-01"))
+            .andExpect(jsonPath("$[1].date").value(nextMonth.toString()))
             .andExpect(jsonPath("$[1].ticketLink").value(null))
-
+            .andExpect(jsonPath("$",hasSize<Any>(2)))
 
     }
 
@@ -102,11 +115,14 @@ class ShowIntegrationIT {
         //create a jwt token with admin permissions
         val jwtToken = generateToken(User.Role.ADMIN)
 
+        val nextWeek = LocalDate.now(clock).plusWeeks(1)
+        val nextWeekString = nextWeek.toString()
+
         val requestShowJson = """
             {
                 "venue" : "The Academy",
                 "city" : "Dublin",
-                "date" : "2030-03-01",
+                "date" : "$nextWeekString",
                 "ticketLink" : "https://test.test.com"
             }
         """.trimIndent()
@@ -117,7 +133,7 @@ class ShowIntegrationIT {
             .andExpect(status().isOk)
             .andExpect(jsonPath("venue").value("The Academy"))
             .andExpect(jsonPath("city").value("Dublin"))
-            .andExpect(jsonPath("date").value("2030-03-01"))
+            .andExpect(jsonPath("date").value(nextWeekString))
             .andExpect(jsonPath("ticketLink").value("https://test.test.com"))
 
         val showsInDatabase = showRepository.findAll()
@@ -126,7 +142,7 @@ class ShowIntegrationIT {
         assertNotNull(showsInDatabase[0].id)
         assertEquals("The Academy",showsInDatabase[0].venue)
         assertEquals("Dublin", showsInDatabase[0].city)
-        assertEquals(LocalDate.of(2030, 3, 1),showsInDatabase[0].date)
+        assertEquals(nextWeek,showsInDatabase[0].date)
         assertEquals("https://test.test.com",showsInDatabase[0].ticketLink)
     }
 
@@ -136,11 +152,14 @@ class ShowIntegrationIT {
         //create a jwt token with admin permissions
         val jwtToken = generateToken(User.Role.ADMIN)
 
+        val nextWeek = LocalDate.now(clock).plusWeeks(1)
+        val nextWeekString = nextWeek.toString()
+
         val requestShowJson = """
             {
                 "venue" : "The Academy",
                 "city" : "Dublin",
-                "date" : "2030-03-01"
+                "date" : "$nextWeekString"
             }
         """.trimIndent()
 
@@ -150,7 +169,7 @@ class ShowIntegrationIT {
             .andExpect(status().isOk)
             .andExpect(jsonPath("venue").value("The Academy"))
             .andExpect(jsonPath("city").value("Dublin"))
-            .andExpect(jsonPath("date").value("2030-03-01"))
+            .andExpect(jsonPath("date").value(nextWeekString))
             .andExpect(jsonPath("ticketLink").value(null))
 
         val showsInDatabase = showRepository.findAll()
@@ -159,7 +178,7 @@ class ShowIntegrationIT {
         assertNotNull(showsInDatabase[0].id)
         assertEquals("The Academy",showsInDatabase[0].venue)
         assertEquals("Dublin", showsInDatabase[0].city)
-        assertEquals(LocalDate.of(2030, 3, 1),showsInDatabase[0].date)
+        assertEquals(nextWeek,showsInDatabase[0].date)
         assertNull(showsInDatabase[0].ticketLink)
     }
 
@@ -169,11 +188,14 @@ class ShowIntegrationIT {
 
         val jwtToken = generateToken(User.Role.USER)
 
+        val nextWeek = LocalDate.now(clock).plusWeeks(1)
+        val nextWeekString = nextWeek.toString()
+
         val requestShowJson = """
             {
                 "venue" : "The Academy",
                 "city" : "Dublin",
-                "date" : "2030-03-01"
+                "date" : "$nextWeekString"
             }
         """.trimIndent()
 
@@ -191,11 +213,14 @@ class ShowIntegrationIT {
 
         val jwtToken = generateToken( User.Role.ADMIN)
 
+        val nextWeek = LocalDate.now(clock).plusWeeks(1)
+        val nextWeekString = nextWeek.toString()
+
         val requestShowJson = """
             {
                 "venue" : "",
                 "city" : "Dublin",
-                "date" : "2030-03-01"
+                "date" : "$nextWeekString"
             }
         """.trimIndent()
 
@@ -214,11 +239,14 @@ class ShowIntegrationIT {
 
         val jwtToken = generateToken( User.Role.ADMIN)
 
+        val nextWeek = LocalDate.now(clock).plusWeeks(1)
+        val nextWeekString = nextWeek.toString()
+
         val requestShowJson = """
             {
                 "venue" : "Whelans",
                 "city" : "Dublin",
-                "date" : "2030-03-01",
+                "date" : "$nextWeekString",
                 "ticketLink" : "$ticketLink"
             }
         """.trimIndent()
@@ -238,11 +266,16 @@ class ShowIntegrationIT {
 
         val jwtToken = generateToken(User.Role.ADMIN)
 
+        val today = LocalDate.now(clock)
+        val nextWeek = today.plusWeeks(1)
+        val nextMonth = today.plusMonths(1)
+        val nextMonthString = nextMonth.toString()
+
         val show = showRepository.save(
                 Show(
                 venue = "The Academy",
                 city = "Dublin",
-                date = LocalDate.of(2030, 1, 1)
+                date = nextWeek
         ))
 
         val savedShowId = show.id!!
@@ -251,7 +284,7 @@ class ShowIntegrationIT {
             {
                 "venue" : "The Olympia",
                 "city" : "Dublin",
-                "date" : "2030-03-01",
+                "date" : "$nextMonthString",
                 "ticketLink" : "https://test.test.com"
             }
         """.trimIndent()
@@ -261,13 +294,13 @@ class ShowIntegrationIT {
             .content(requestShowJson))
             .andExpect( status().isOk)
             .andExpect(jsonPath("venue").value("The Olympia"))
-            .andExpect(jsonPath("date").value("2030-03-01"))
+            .andExpect(jsonPath("date").value(nextMonthString))
             .andExpect(jsonPath("ticketLink").value("https://test.test.com"))
 
         val modifiedShow = showRepository.findAll()[0]
 
         assertEquals("The Olympia", modifiedShow.venue)
-        assertEquals(LocalDate.of(2030, 3, 1),modifiedShow.date)
+        assertEquals(nextMonth,modifiedShow.date)
         assertEquals("https://test.test.com", modifiedShow.ticketLink)
 
     }
@@ -277,11 +310,16 @@ class ShowIntegrationIT {
 
         val jwtToken = generateToken(User.Role.USER)
 
+        val today = LocalDate.now(clock)
+        val nextWeek = today.plusWeeks(1)
+        val nextMonth = today.plusMonths(1)
+        val nextMonthString = nextMonth.toString()
+
         val show = showRepository.save(
             Show(
                 venue = "The Academy",
                 city = "Dublin",
-                date = LocalDate.of(2030, 1, 1)
+                date = nextWeek
             ))
 
         val savedShowId = show.id!!
@@ -290,7 +328,7 @@ class ShowIntegrationIT {
             {
                 "venue" : "The Olympia",
                 "city" : "Dublin",
-                "date" : "2030-03-01"
+                "date" : "$nextMonthString"
             }
         """.trimIndent()
 
@@ -304,7 +342,7 @@ class ShowIntegrationIT {
         assertEquals(savedShowId,savedShow.id)
         assertEquals("The Academy", savedShow.venue)
         assertEquals("Dublin",savedShow.city)
-        assertEquals(LocalDate.of(2030, 1, 1),savedShow.date)
+        assertEquals(nextWeek,savedShow.date)
 
     }
 
@@ -313,11 +351,16 @@ class ShowIntegrationIT {
 
         val jwtToken = generateToken(User.Role.ADMIN)
 
+        val today = LocalDate.now(clock)
+        val nextWeek = today.plusWeeks(1)
+        val nextMonth = today.plusMonths(1)
+        val nextMonthString = nextMonth.toString()
+
         val show = showRepository.save(
             Show(
                 venue = "The Academy",
                 city = "Dublin",
-                date = LocalDate.of(2030, 1, 1)
+                date = nextWeek
             ))
 
         val savedShowId = show.id!!
@@ -326,7 +369,7 @@ class ShowIntegrationIT {
             {
                 "venue" : "",
                 "city" : "Dublin",
-                "date" : "2030-03-01"
+                "date" : "$nextMonthString"
             }
         """.trimIndent()
 
@@ -340,7 +383,7 @@ class ShowIntegrationIT {
         assertEquals(savedShowId,savedShow.id)
         assertEquals("The Academy", savedShow.venue)
         assertEquals("Dublin",savedShow.city)
-        assertEquals(LocalDate.of(2030, 1, 1),savedShow.date)
+        assertEquals(nextWeek,savedShow.date)
 
     }
 
@@ -350,11 +393,16 @@ class ShowIntegrationIT {
 
         val jwtToken = generateToken(User.Role.ADMIN)
 
+        val today = LocalDate.now(clock)
+        val nextWeek = today.plusWeeks(1)
+        val nextMonth = today.plusMonths(1)
+        val nextMonthString = nextMonth.toString()
+
         val show = showRepository.save(
             Show(
                 venue = "The Academy",
                 city = "Dublin",
-                date = LocalDate.of(2030, 1, 1)
+                date = nextWeek
             ))
 
         val savedShowId = show.id!!
@@ -363,7 +411,7 @@ class ShowIntegrationIT {
             {
                 "venue" : "Whelans",
                 "city" : "Dublin",
-                "date" : "2030-03-01",
+                "date" : "$nextMonthString",
                 "ticketLink" : "$ticketLink"
             }
         """.trimIndent()
@@ -380,7 +428,7 @@ class ShowIntegrationIT {
         assertEquals(savedShowId,savedShow.id)
         assertEquals("The Academy", savedShow.venue)
         assertEquals("Dublin",savedShow.city)
-        assertEquals(LocalDate.of(2030, 1, 1),savedShow.date)
+        assertEquals(nextWeek,savedShow.date)
         assertNull(savedShow.ticketLink)
     }
 
@@ -389,11 +437,13 @@ class ShowIntegrationIT {
 
         val jwtToken = generateToken(User.Role.ADMIN)
 
+        val nextWeekString = LocalDate.now(clock).plusWeeks(1).toString()
+
         val requestShowJson = """
             {
                 "venue" : "The Olympia",
                 "city" : "Dublin",
-                "date" : "2030-03-01"
+                "date" : "$nextWeekString"
             }
         """.trimIndent()
 
@@ -414,7 +464,7 @@ class ShowIntegrationIT {
             Show(
                 venue = "The Academy",
                 city = "Dublin",
-                date = LocalDate.of(2030, 1, 1)
+                date = LocalDate.now(clock).plusWeeks(1)
             ))
 
         val savedShowId = show.id!!
@@ -437,7 +487,7 @@ class ShowIntegrationIT {
             Show(
                 venue = "The Academy",
                 city = "Dublin",
-                date = LocalDate.of(2030, 1, 1)
+                date = LocalDate.now(clock).plusWeeks(1)
             ))
 
         val savedShowId = show.id!!
@@ -460,7 +510,7 @@ class ShowIntegrationIT {
             Show(
                 venue = "The Academy",
                 city = "Dublin",
-                date = LocalDate.of(2030, 1, 1)
+                date = LocalDate.now(clock).plusWeeks(1)
             ))
 
         mockMvc.perform(delete("/content/shows/9999")
@@ -475,11 +525,13 @@ class ShowIntegrationIT {
     @Test
     fun `unauthenticated user cannot POST show and receives 401`() {
 
+        val nextWeekString = LocalDate.now(clock).plusWeeks(1).toString()
+
         val requestShowJson = """
         {
             "venue": "The Academy",
             "city": "Dublin",
-            "date": "2030-03-01"
+            "date": "$nextWeekString"
         }
     """.trimIndent()
 
@@ -496,11 +548,16 @@ class ShowIntegrationIT {
     @Test
     fun `unauthenticated user cannot PUT show and receives 401 with existing show unchanged`() {
 
+        val today = LocalDate.now(clock)
+        val nextWeek = today.plusWeeks(1)
+        val nextMonth = today.plusMonths(1)
+        val nextMonthString = nextMonth.toString()
+
         val show = showRepository.save(
             Show(
                 venue = "The Academy",
                 city = "Dublin",
-                date = LocalDate.of(2030, 1, 1)
+                date = nextWeek
             )
         )
 
@@ -510,7 +567,7 @@ class ShowIntegrationIT {
         {
             "venue": "The Olympia",
             "city": "Dublin",
-            "date": "2030-03-01"
+            "date": "$nextMonthString"
         }
     """.trimIndent()
 
@@ -526,7 +583,7 @@ class ShowIntegrationIT {
         assertEquals(savedShowId, savedShow.id)
         assertEquals("The Academy", savedShow.venue)
         assertEquals("Dublin", savedShow.city)
-        assertEquals(LocalDate.of(2030, 1, 1), savedShow.date)
+        assertEquals(nextWeek, savedShow.date)
     }
 
     @Test
@@ -536,7 +593,7 @@ class ShowIntegrationIT {
             Show(
                 venue = "The Academy",
                 city = "Dublin",
-                date = LocalDate.of(2030, 1, 1)
+                date = LocalDate.now(clock).plusWeeks(1)
             )
         )
 
@@ -562,7 +619,7 @@ class ShowIntegrationIT {
             Show(
                 venue = "The Academy",
                 city = "Dublin",
-                date = LocalDate.of(2030, 1, 1)
+                date = LocalDate.now(clock).plusWeeks(1)
             ))
 
         val savedShowId = show.id!!

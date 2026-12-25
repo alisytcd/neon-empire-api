@@ -5,16 +5,18 @@ import com.neonempire.neon_empire_api.dto.UpdateShowRequestDTO
 import com.neonempire.neon_empire_api.exception.ShowNotFoundException
 import com.neonempire.neon_empire_api.model.Show
 import com.neonempire.neon_empire_api.repository.ShowRepository
-import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
+import java.time.Clock
+import java.time.LocalDate
 
 @Service
 class ShowService (
-    private val showRepository: ShowRepository
+    private val showRepository: ShowRepository,
+    private val clock : Clock
 ){
-
-    fun getAllShows(): List<Show> {
-        return showRepository.findAll();
+    fun getShows(): List<Show> {
+        val today = LocalDate.now(clock)
+        return showRepository.findByDateGreaterThanEqualOrderByDateAsc(today)
     }
 
     fun saveShow(showRequest : CreateShowRequestDTO) : Show {
